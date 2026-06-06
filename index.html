@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>5A 換藥清單</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+  :root {
+    --bg:#f0ece3; --card:#fff; --dark:#1c2e22;
+    --green:#2d6a4f; --gl:#52b788; --gold:#d4a017;
+    --red:#c0392b; --gray:#8a9a8e;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{font-family:'Noto Sans TC',sans-serif;background:var(--bg);min-height:100vh;padding-bottom:48px}
+
+  .header{background:var(--dark);padding:16px 16px 14px;position:sticky;top:0;z-index:100;box-shadow:0 2px 16px rgba(0,0,0,.25)}
+  .header-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px}
+  .ward{font-size:10px;font-weight:700;letter-spacing:3px;color:var(--gl);margin-bottom:3px}
+  .title{font-size:20px;font-weight:900;color:#fff}
+  .date-pill{background:var(--gold);color:var(--dark);font-size:22px;font-weight:900;padding:5px 14px;border-radius:10px}
+  .prog-track{height:5px;background:rgba(255,255,255,.12);border-radius:10px;overflow:hidden;margin-bottom:5px}
+  .prog-fill{height:100%;background:var(--gl);border-radius:10px;transition:width .5s}
+  .prog-text{display:flex;justify-content:space-between;font-size:10px;color:rgba(255,255,255,.45)}
+  .prog-text b{color:var(--gl)}
+
+  /* Upload */
+  .upload-area{background:#14302a;padding:10px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .upload-btn{background:var(--gl);color:var(--dark);border:none;padding:8px 18px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:6px}
+  .upload-btn:active{background:#3da070}
+  .upload-hint{font-size:11px;color:#6aaa88}
+  input[type=file]{display:none}
+
+  .ocr-bar{background:#0f2a1a;padding:8px 16px;display:none;align-items:center;gap:8px;font-size:12px;color:#7ec8a0}
+  .ocr-bar.show{display:flex}
+  .spinner{width:14px;height:14px;border:2px solid #3a6a4a;border-top-color:var(--gl);border-radius:50%;animation:spin .7s linear infinite;flex-shrink:0}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .alert{padding:9px 16px;font-size:13px;display:none}
+  .alert.show{display:block}
+  .alert.ok{background:#d1f2e1;color:#155724}
+  .alert.err{background:#fde8e8;color:#842029}
+
+  /* Date bar */
+  .date-bar{background:#2a5068;padding:7px 14px;display:flex;align-items:center;gap:8px}
+  .date-bar label{color:#aac8d8;font-size:11px}
+  .date-bar input{background:#1a3a4a;color:#fff;border:none;padding:4px 8px;border-radius:6px;font-size:12px;font-family:inherit}
+  .date-bar button{background:var(--gold);color:var(--dark);border:none;padding:4px 12px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit}
+
+  /* List */
+  .list{padding:14px 12px 0;display:flex;flex-direction:column;gap:9px}
+  .card{background:var(--card);border-radius:14px;box-shadow:0 2px 12px rgba(28,46,34,.10);overflow:hidden;cursor:pointer}
+  .card.done{background:#edf7f0;box-shadow:none}
+  .card-inner{display:flex;align-items:center;padding:13px 14px;gap:12px}
+  .seq{font-size:11px;font-weight:700;color:var(--gray);min-width:14px;text-align:center}
+  .card.done .seq{color:#ccd5ce}
+  .circle{width:26px;height:26px;border-radius:50%;border:2.5px solid var(--green);background:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .2s}
+  .card.done .circle{background:var(--gl);border-color:var(--gl)}
+  .pt{flex:1;min-width:0}
+  .pt-name{font-size:17px;font-weight:700;color:var(--dark)}
+  .card.done .pt-name{color:#aec3b4;text-decoration:line-through}
+  .pt-meta{font-size:10px;color:var(--gray);margin-top:2px;font-family:monospace}
+  .card.done .pt-meta{color:#ccd5ce}
+  .bed{background:var(--dark);color:var(--gold);font-size:11px;font-weight:700;padding:3px 9px;border-radius:7px;flex-shrink:0}
+  .card.done .bed{opacity:.35}
+  .notes{background:#fff8ee;border-top:1px solid #fde8c0;padding:6px 14px 6px 52px;font-size:11px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .card.done .notes{opacity:.4}
+  .tag{background:#fde8c0;color:#a05000;padding:2px 7px;border-radius:20px;font-size:10px;font-weight:700}
+  .mat{color:var(--red);font-weight:600}
+  .loc{color:var(--green);font-weight:500}
+
+  .empty{background:#fff;border-radius:12px;padding:40px 20px;text-align:center;color:#aaa;font-size:14px;margin-top:4px}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <div><div class="ward">5A 病房</div><div class="title">換藥清單</div></div>
+    <div class="date-pill" id="display-date">—</div>
+  </div>
+  <div class="prog-track"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div>
+  <div class="prog-text"><span id="prog-label">0 / 0 已完成</span><b id="prog-pct">0%</b></div>
+</div>
+
+<div class="upload-area">
+  <label class="upload-btn">
+    📷 上傳今日名單
+    <input type="file" id="photo" accept="image/*" onchange="handleUpload(this)">
+  </label>
+  <span class="upload-hint">拍照上傳，自動辨識更新</span>
+</div>
+
+<div class="ocr-bar" id="ocr-bar">
+  <div class="spinner"></div>
+  <span id="ocr-msg">辨識中...</span>
+</div>
+
+<div class="alert" id="alert"></div>
+
+<div class="date-bar">
+  <label>日期</label>
+  <input type="date" id="date-picker">
+  <button onclick="loadDate()">載入</button>
+</div>
+
+<div class="list" id="list"></div>
+
+<script>
+var currentDate = '';
+var currentData = null;
+
+window.addEventListener('DOMContentLoaded', function() {
+  var today = new Date().toISOString().split('T')[0];
+  document.getElementById('date-picker').value = today;
+  loadDate();
+});
+
+function loadDate() {
+  var d = document.getElementById('date-picker').value;
+  if (!d) return;
+  currentDate = d;
+  fetchList(d);
+}
+
+async function fetchList(dateStr) {
+  try {
+    var res = await fetch('/api/list/' + dateStr);
+    if (!res.ok) { showEmpty('尚無換藥清單，請上傳照片'); return; }
+    currentData = await res.json();
+    render(currentData);
+  } catch(e) { showEmpty('無法連線'); }
+}
+
+function render(data) {
+  var parts = data.date.split('-');
+  document.getElementById('display-date').textContent = parseInt(parts[1]) + '/' + parseInt(parts[2]);
+  var total = data.patients.length;
+  var done = data.patients.filter(function(p){return p.done}).length;
+  updateProgress(done, total);
+  if (!total) { showEmpty('此日無換藥病患'); return; }
+  document.getElementById('list').innerHTML = data.patients.map(function(p, i) {
+    var isDone = p.done;
+    var hasNotes = p.notes || p.material || p.location;
+    return '<div class="card' + (isDone?' done':'') + '" id="c-' + i + '" onclick="toggle(' + i + ')">' +
+      '<div class="card-inner">' +
+        '<div class="seq">' + (i+1) + '</div>' +
+        '<div class="circle">' + (isDone ? '<svg width="13" height="13" viewBox="0 0 14 14" fill="none"><polyline points="2,7 6,11 12,3" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '') + '</div>' +
+        '<div class="pt"><div class="pt-name">' + p.name + '</div><div class="pt-meta">' + p.dob + ' ' + p.gender + '</div></div>' +
+        '<div class="bed">' + p.bed + '</div>' +
+      '</div>' +
+      (hasNotes ? '<div class="notes">' +
+        (p.notes ? '<span class="tag">' + p.notes + '</span>' : '') +
+        (p.material ? '<span class="mat">' + p.material + '</span>' : '') +
+        (p.location ? '<span class="loc">📍 ' + p.location + '</span>' : '') +
+      '</div>' : '') +
+    '</div>';
+  }).join('');
+}
+
+async function toggle(idx) {
+  if (!currentData) return;
+  var p = currentData.patients[idx];
+  p.done = !p.done;
+  var card = document.getElementById('c-' + idx);
+  if (p.done) card.classList.add('done'); else card.classList.remove('done');
+  card.querySelector('.circle').innerHTML = p.done ? '<svg width="13" height="13" viewBox="0 0 14 14" fill="none"><polyline points="2,7 6,11 12,3" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '';
+  var done = currentData.patients.filter(function(pt){return pt.done}).length;
+  updateProgress(done, currentData.patients.length);
+  try {
+    await fetch('/api/list/' + currentDate + '/check', {
+      method: 'PATCH',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({patient_id: p.id, done: p.done})
+    });
+  } catch(e) {}
+}
+
+function updateProgress(done, total) {
+  var pct = total > 0 ? Math.round(done/total*100) : 0;
+  document.getElementById('prog-fill').style.width = pct + '%';
+  document.getElementById('prog-label').textContent = done + ' / ' + total + ' 已完成';
+  document.getElementById('prog-pct').textContent = pct + '%';
+}
+
+function showEmpty(msg) {
+  document.getElementById('list').innerHTML = '<div class="empty">' + msg + '</div>';
+  document.getElementById('display-date').textContent = '—';
+  updateProgress(0, 0);
+}
+
+async function handleUpload(input) {
+  var file = input.files[0];
+  if (!file) return;
+  var bar = document.getElementById('ocr-bar');
+  bar.classList.add('show');
+  document.getElementById('ocr-msg').textContent = '辨識中，請稍候...';
+  hideAlert();
+  try {
+    var fd = new FormData();
+    fd.append('file', file);
+    var res = await fetch('/api/ocr', {method:'POST', body: fd});
+    if (!res.ok) { var e = await res.json(); throw new Error(e.detail || '辨識失敗'); }
+    var result = await res.json();
+    bar.classList.remove('show');
+    showAlert('✅ 辨識完成！共 ' + result.count + ' 位病患', 'ok');
+    currentDate = result.date;
+    document.getElementById('date-picker').value = result.date;
+    currentData = result.data;
+    render(result.data);
+  } catch(e) {
+    bar.classList.remove('show');
+    showAlert('❌ ' + e.message, 'err');
+  }
+  input.value = '';
+}
+
+function showAlert(msg, type) {
+  var el = document.getElementById('alert');
+  el.textContent = msg; el.className = 'alert show ' + type;
+  if (type === 'ok') setTimeout(hideAlert, 4000);
+}
+function hideAlert() { document.getElementById('alert').className = 'alert'; }
+
+setInterval(function(){ if(currentDate) fetchList(currentDate); }, 30000);
+</script>
+</body>
+</html>
